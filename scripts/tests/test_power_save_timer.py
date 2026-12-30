@@ -34,6 +34,7 @@ class PowerSaveTimerTests(unittest.TestCase):
         cls.binary = str(pathlib.Path(cls.tmp.name) / "power-save-test")
         source = r'''
 #include <cassert>
+#include <array>
 #include <cstdint>
 #include <functional>
 #include <string>
@@ -145,6 +146,8 @@ void Tick(int seconds, bool run_main = true) {
 '''
         source += without_includes((COMMON / "power_save_timer.h").read_text())
         source += without_includes((COMMON / "power_save_timer.cc").read_text())
+        source += without_includes(
+            (ROOT / "main/boards/wha103-local/battery_estimate.h").read_text())
         source += r'''
 bool usb_connected = false;
 int power_offs = 0;
@@ -189,6 +192,80 @@ public:
 int main(int argc, char** argv) {
     assert(argc == 2);
     std::string test = argv[1];
+
+    if (test == "wha103_battery_curve") {
+        assert(Wha103BatteryPercentFromAdc(2450) == 0);
+        assert(Wha103BatteryPercentFromAdc(2556) == 20);
+        assert(Wha103BatteryPercentFromAdc(2662) == 40);
+        assert(Wha103BatteryPercentFromAdc(2768) == 60);
+        assert(Wha103BatteryPercentFromAdc(2874) == 80);
+        assert(Wha103BatteryPercentFromAdc(3080) == 100);
+        assert(Wha103BatteryPercentFromAdc(2963) == 88);
+        assert(Wha103BatteryPercentFromAdc(2975) == 89);
+        int previous = 0;
+        for (int raw = 0; raw <= 4095; ++raw) {
+            int level = Wha103BatteryPercentFromAdc(raw);
+            assert(level >= previous && level >= 0 && level <= 100);
+            previous = level;
+        }
+        Wha103BatteryEstimate battery;
+        battery.AddReading(2874);
+        battery.AddReading(2874);
+        assert(battery.level() == -1 && !battery.keep_awake());
+        battery.AddReading(2874);
+        assert(battery.level() == 80 && battery.keep_awake());
+        for (int i = 0; i < 3; ++i) battery.AddReading(2821);
+        assert(battery.level() == 70 && battery.keep_awake());
+        for (int i = 0; i < 3; ++i) battery.AddReading(2768);
+        assert(battery.level() == 60 && !battery.keep_awake());
+        for (int i = 0; i < 3; ++i) battery.AddReading(2821);
+        assert(battery.level() == 70 && !battery.keep_awake());
+        // A bad sample invalidates the displayed estimate and old high-charge state.
+        battery.AddReading(4095);
+        assert(battery.level() == -1 && !battery.keep_awake());
+        battery.AddReading(2874);
+        battery.AddReading(2874);
+        assert(battery.level() == -1);
+        battery.AddReading(2874);
+        assert(battery.level() == 80 && battery.keep_awake());
+        battery.AddReading(0);
+        assert(battery.level() == -1 && !battery.keep_awake());
+        return 0;
+    }
+    if (test == "wha103_battery_sleep_cycle") {
+        Wha103BatteryEstimate battery;
+        auto sample = [&](int raw) {
+            for (int i = 0; i < 3; ++i) battery.AddReading(raw);
+        };
+        wake_word_running = true;
+        PowerSaveTimer timer(160, 300);
+        int entered = 0, exited = 0;
+        timer.SetSleepInhibitCallback([&]() { return battery.keep_awake(); });
+        timer.OnEnterSleepMode([&]() { ++entered; });
+        timer.OnExitSleepMode([&]() { ++exited; });
+        timer.SetEnabled(true);
+        sample(2874);
+        Tick(900);
+        assert(entered == 0 && wake_word_running && !light_sleep_enabled);
+        sample(2821);
+        Tick(600);
+        assert(entered == 0 && wake_word_running);
+        sample(2768);
+        Tick(299);
+        assert(entered == 0);
+        Tick(1);
+        assert(entered == 1 && !wake_word_running && light_sleep_enabled);
+        // A rising estimate must wake an already sleeping board, without a button.
+        sample(2874);
+        Tick(1);
+        assert(exited == 1 && wake_word_running && !light_sleep_enabled);
+        battery.Invalidate();
+        Tick(299);
+        assert(entered == 1);
+        Tick(1);
+        assert(entered == 2 && !wake_word_running && light_sleep_enabled);
+        return 0;
+    }
 
     if (test == "activity_exits_active_sleep") {
         wake_word_running = true;
@@ -461,6 +538,12 @@ int main(int argc, char** argv) {
 
     def test_request_once_per_idle_cycle(self):
         self.run_case("once")
+
+    def test_wha103_estimate_curve_smoothing_hysteresis_and_sensor_failure(self):
+        self.run_case("wha103_battery_curve")
+
+    def test_wha103_charge_changes_wake_sleep_and_restart_idle_countdown(self):
+        self.run_case("wha103_battery_sleep_cycle")
 
     def test_wakeup_rearms_request(self):
         self.run_case("wake")
