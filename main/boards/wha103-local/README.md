@@ -74,8 +74,8 @@ Flash size and partition layout remain `16 MB` and `partitions/v2/16m_c3.csv`.
 Upstream 2.8.0 defaults this board's generated assets to BundleFS v3. Its
 partition boundaries remain unchanged, but do not assume the generated assets
 are interchangeable with the older 2.7.0 application. Use the archived 2.7.0
-branch to rebuild the installed source; validate the newer branch on hardware
-before replacing the installed firmware.
+branch to reproduce the source installed before the migration. Keep application
+and assets versions matched; the 2.8.0 boot smoke test is recorded below.
 
 ## Verification and provenance
 
@@ -105,6 +105,26 @@ fresh countdown after inhibition ends. Run them with:
 python3 -m unittest scripts.tests.test_power_save_timer scripts.tests.test_wha103_battery -v
 ```
 
-The current 2.8.0 port requires its own hardware check. Full Flash backups,
-NVS dumps, serial logs with device identity and generated firmware are intentionally
-kept outside Git; they may contain private settings.
+## 2.8.0 hardware smoke test
+
+On 2026-12-30 the application built from `de8438380486498905f51bebc7d6847eb5404e7e`
+and its matching BundleFS v3 resources were installed on the same ESP32-C3 revision
+0.4. The partition table matched the previous firmware. A full 16 MiB backup
+was saved before separate partition writes, preserving NVS and Wi-Fi.
+
+A 70-second USB capture confirmed:
+
+- Firmware reports version 2.8.0 and enters idle after local OTA configuration.
+- BundleFS mounts generation 1, two files, seven of 61 64 KiB data blocks used.
+- `wn9s_hiesp` initializes and the codec input is enabled.
+- Three battery estimates are 81% at raw ADC 2892, 2889 and 2890, each from
+  16 samples; `keep_awake=1` is selected.
+- The last free SRAM reading is 71,984 bytes, with a 52,532-byte minimum watermark.
+- No error-level startup message or panic was captured.
+
+This is a boot/sampling smoke test, not a confirmed voice conversation, a visual
+OLED-layout check, voltage calibration, or a physical discharge-to-60% test.
+Those checks remain pending.
+
+Full Flash backups, NVS dumps, serial logs with device identity and generated
+firmware are intentionally kept outside Git; they may contain private settings.
