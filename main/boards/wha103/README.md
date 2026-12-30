@@ -64,7 +64,7 @@ directly from `ESP_TIMER_TASK`:
 
 ## Wake-Word Detection During Playback
 
-This branch enables `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING=y` in `config.json`
+This profile enables `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING=y` in `config.json`
 so standalone WakeNet (`wn9s_hiesp`) stays active during non-realtime TTS and
 server-streamed radio playback while microphone uplink remains disabled until a
 wake-word interruption occurs.
@@ -78,6 +78,14 @@ wake-word interruption occurs.
   logs detector enable changes and 5-second aggregate capture levels without
   logging audio samples.
 
+Hardware validation on 2026-12-30 (`wn9s_hiesp`, 16 MB build, volume 70):
+idle Hi ESP activation and the protocol `abort` path worked, but during radio the
+microphone input saturated (`peak=32768`) and Hi ESP was not reliably detected,
+including at reduced volume. Without AEC this path remains experimental on this
+board. The BOOT button is the reliable fallback: pressing it during playback
+sends `abort`, stops the radio stream, returns to Listening, and the following
+voice command is recognized normally.
+
 ## Build
 
 ```sh
@@ -88,10 +96,17 @@ python scripts/build.py wha103 --name wha103 \
 
 Flash size and partition layout use `16 MB` and `partitions/v2/16m_c3.csv`.
 
+`CONFIG_OTA_URL` defaults to the upstream OTA server. To use a local/private
+server, set a custom OTA URL in the device Wi-Fi portal (stored as `wifi.ota_url`
+in NVS and preserved across firmware updates) or build with
+`CONFIG_OTA_URL="http://<server>:8003/xiaozhi/ota/"`; do not commit private
+addresses to the board profile.
+
 ## Host Tests
 
 ```sh
-python3 -m unittest scripts.tests.test_wha103_battery scripts.tests.test_power_save_timer -v
+python3 -m unittest scripts.tests.test_wha103_battery scripts.tests.test_power_save_timer \
+  scripts.tests.test_playback_wake_word scripts.tests.test_tts_startup -v
 ```
 
 ## Hardware Validation Checklist
@@ -102,3 +117,4 @@ Before production use on a new hardware revision, confirm on device:
 - Speaker/PA output and enable polarity on hardware.
 - Full voice conversation (microphone capture, wake word, playback).
 - Battery voltage calibration against the raw ADC table and physical discharge across the 80% → 60% sleep transition.
+- Button interruption during radio playback, and (if claimed) wake-word interruption under real speaker levels.

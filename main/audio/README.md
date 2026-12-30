@@ -86,7 +86,7 @@ also stays active during voice processing when device AEC is requested.
 ### Standalone WakeNet during server playback
 
 `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` is an opt-in for standalone ESP WakeNet
-(including C3). It defaults off; `wha103-local` enables it. During non-realtime
+(including C3). It defaults off; the `wha103` profile enables it. During non-realtime
 `tts start`, voice uplink remains disabled while the local wake detector stays
 enabled. This applies to both spoken replies and radio carried as TTS frames.
 It does not enable full-duplex ASR, AEC, or the unrelated HTTP `notify` path.
@@ -103,9 +103,12 @@ on abort rather than wait for a later `stop_media` tool call.
 There is no echo cancellation on this standalone path. Loud speaker playback can
 mask the user's phrase or cause false triggers, and simultaneous WakeNet and
 playback consume CPU/SRAM. Check detection, playback underruns, heap, repeat
-interruptions and reconnect on the actual device before release. Ordinary
-non-opted-in standalone boards and realtime/AFE selection keep their existing
-policy; wake-triggered interruption now discards the queued playback tail.
+interruptions and reconnect on the actual device before release. WHA103 hardware
+validation with loud radio playback showed microphone saturation without AEC and
+no reliable wake-word interruption; the board button remains the fallback for
+stopping playback (see `main/boards/wha103/README.md`). Ordinary non-opted-in
+standalone boards and realtime/AFE selection keep their existing policy;
+wake-triggered interruption now discards the queued playback tail.
 
 ## Output data flow
 

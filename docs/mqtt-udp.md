@@ -155,12 +155,15 @@ Field reference:
      "reason": "wake_word_detected"
    }
    ```
-   With standalone `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` enabled (WHA103),
-   local Hi ESP detection can interrupt server TTS/radio. The device drops queued
-   playback, sends this abort through MQTT control, then starts normal listening.
-   Wait for the popup before giving the command. The server must cancel the
-   radio turn on abort; `chat.barge_in: none` in xiaozhi-go does not disable
-   explicit abort. This is not continuous ASR or echo cancellation.
+   With standalone `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` enabled (for
+   example, the `wha103` profile), local Hi ESP detection can interrupt server
+   TTS/radio. The device drops queued playback, sends this abort through MQTT
+   control, then starts normal listening. Wait for the popup before giving the
+   command. The server must cancel the radio turn on abort;
+   `chat.barge_in: none` in xiaozhi-go does not disable explicit abort. This is
+   not continuous ASR or echo cancellation. Acoustic wake detection depends on
+   board acoustics; WHA103 validation found microphone saturation during loud
+   radio playback, so button interruption remains the reliable fallback.
 
 3. **MCP**
    ```json
