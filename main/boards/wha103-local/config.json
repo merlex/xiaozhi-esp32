@@ -1,0 +1,16 @@
+{
+    "type": "wha103-local",
+    "target": "esp32c3",
+    "builds": [
+        {
+            "name": "wha103-local",
+            "sdkconfig_append": [
+                "CONFIG_OTA_URL=\"http://192.168.31.229:8003/xiaozhi/ota/\"",
+                "CONFIG_PM_ENABLE=y",
+                "CONFIG_FREERTOS_USE_TICKLESS_IDLE=y",
+                "CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y",
+                "CONFIG_LV_FONT_MONTSERRAT_12=y"
+            ]
+        }
+    ]
+}
