@@ -59,6 +59,38 @@ overrides the low-battery timer and leaves the device awake. Leave the sleep
 timers blank for the five-minute board default. An explicit timer value overrides it;
 zero disables that timer. No deep-sleep shutdown is configured for this board.
 
+## Hi ESP interruption during radio and speech
+
+This profile enables `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING=y` for standalone
+WakeNet. Build with `--wake-word wn9s_hiesp` as shown below. While the server sends
+radio or TTS, the device runs the local detector with microphone uplink disabled.
+Say **Hi ESP**, wait for the popup/listening indication, then say **stop the radio**
+(or another command in the server's language). The wake event itself aborts radio;
+the following command is recognized after playback stops. Saying only "stop"
+over radio is not supported by this mode.
+
+The firmware gates incoming audio, sends the existing `abort` message and drops
+queued playback before listening. This works with the same control protocol on
+WebSocket and MQTT. It affects all server `tts` playback, not only radio, because
+the firmware receives radio through that existing audio path. HTTP `notify`
+playback is outside this option.
+
+For xiaozhi-go, explicit abort must cancel the radio turn. `chat.barge_in: none`
+can remain in use: the wake event aborts before the command arrives. Setting
+`barge_in: asr` alone does not enable listening during playback on this board.
+This mode does not provide AEC; reduce playback volume if Hi ESP is masked by
+the speaker. Runtime memory, recognition and interruption latency need validation
+on the actual WHA103; host tests and a build cannot verify acoustic behavior.
+
+Hardware checklist after flashing:
+
+1. Start radio; verify playback remains stable with the local detector enabled.
+2. Say Hi ESP; check `Wake word detected` in Speaking, `Abort speaking`, a server
+   abort, and Listening/popup without draining the old radio backlog.
+3. Say the command after the popup; verify one new recognized request and reply.
+4. Repeat with TTS, reconnect and several volumes; check free/minimum heap and
+   false triggers. In sleep, the existing charge-based sleep policy still applies.
+
 ## Build
 
 ```sh
@@ -123,8 +155,36 @@ A 70-second USB capture confirmed:
 This is a boot/sampling smoke test, not a confirmed voice conversation, a visual
 OLED-layout check, voltage calibration, or a physical discharge-to-60% test.
 Those checks remain pending. The smoke-tested build used a custom OTA endpoint;
-the PR profile inherits the upstream default. The runtime C++ code is unchanged
-from that smoke-tested build.
+the PR profile inherits the upstream default. The wake-during-playback change
+documented above was added later and is not covered by this older hardware smoke
+test. Its acoustic behavior still requires the separate checklist above.
 
 Full Flash backups, NVS dumps, serial logs with device identity and generated
 firmware are intentionally kept outside Git; they may contain private settings.
+
+## Wake-interruption validation (2026-12-30)
+
+- 227 host tests ran successfully; five were skipped for unavailable host dependencies.
+- The TTS callback test compiles both opt-in states, preserves AFE/realtime
+  behavior, and verifies that standalone wake detection runs without voice uplink.
+- The wake-event test executes the application methods against a queued-playback
+  mock: abort gates late audio and resets playback before entering Listening.
+- The xiaozhi-go integration test confirms radio cancellation by
+  `abort(reason=wake_word_detected)` and a new command/reply with `barge_in: none`;
+  its complete fresh race-test suite passes. It simulates an already recognized
+  command and does not validate real ASR/acoustics.
+- The WHA103 ESP-IDF 6.1 build succeeds with the option enabled, `wn9s_hiesp`,
+  16 MB Flash and matching BundleFS v3 resources; the app fits its partition.
+- A separate Xmini-C3 control build succeeds with the same SDK/model and
+  `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` unset, checking the default-off path.
+
+The build was flashed and booted with the selected model and microphone input
+enabled. Idle Hi ESP activation was observed in the USB log. The user reported
+that activation during radio failed, including at reduced volume; button-driven
+interruption worked. The radio capture contained no wake-detection event before
+the button interruption, so reliable acoustic interruption is not yet validated.
+The hardware checklist above remains required, including heap and playback stability.
+
+For diagnosis, `CONFIG_WAKE_WORD_PLAYBACK_DIAGNOSTICS=y` logs detector enable
+changes and five-second microphone sample counts/aggregate levels. It logs no
+audio samples, is disabled by default, and is not enabled in the public profile.

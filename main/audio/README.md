@@ -83,6 +83,30 @@ same engine. On AFE targets, AEC stays active while wake-word detection is activ
 so playback reference remains available for wake-up during device playback. It
 also stays active during voice processing when device AEC is requested.
 
+### Standalone WakeNet during server playback
+
+`CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` is an opt-in for standalone ESP WakeNet
+(including C3). It defaults off; `wha103-local` enables it. During non-realtime
+`tts start`, voice uplink remains disabled while the local wake detector stays
+enabled. This applies to both spoken replies and radio carried as TTS frames.
+It does not enable full-duplex ASR, AEC, or the unrelated HTTP `notify` path.
+
+On a detected wake word while Speaking, the main task gates late TTS packets,
+sends `abort` with `reason: wake_word_detected`, clears queued uplink packets,
+and resets the decoder/playback queues before entering Listening. The listening
+transition plays the popup and resumes normal microphone uplink; the user should
+wait for it before speaking the command. An output chunk already submitted to
+the codec may finish, but the queued radio backlog is discarded. The same abort
+message is used over WebSocket and MQTT; the server must cancel the active stream
+on abort rather than wait for a later `stop_media` tool call.
+
+There is no echo cancellation on this standalone path. Loud speaker playback can
+mask the user's phrase or cause false triggers, and simultaneous WakeNet and
+playback consume CPU/SRAM. Check detection, playback underruns, heap, repeat
+interruptions and reconnect on the actual device before release. Ordinary
+non-opted-in standalone boards and realtime/AFE selection keep their existing
+policy; wake-triggered interruption now discards the queued playback tail.
+
 ## Output data flow
 
 ```mermaid

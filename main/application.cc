@@ -724,7 +724,12 @@ void Application::InitializeProtocol() {
                         // Gate the microphone before releasing any audio to the decoder.
                         if (listening_mode_ != kListeningModeRealtime) {
                             audio_service_.EnableVoiceProcessing(false);
+#if CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING
+                            // Standalone WakeNet listens locally; no playback audio is uploaded.
+                            audio_service_.EnableWakeWordDetection(true);
+#else
                             audio_service_.EnableWakeWordDetection(audio_service_.IsAfeWakeWord());
+#endif
                         }
                         audio_service_.ResetDecoder();
                     }
@@ -1160,6 +1165,8 @@ void Application::HandleWakeWordDetectedEvent() {
             audio_service_.EnableWakeWordDetection(true);
         } else {
             // Play popup sound and start listening again
+            // Drop queued radio/TTS now instead of waiting for playback to drain.
+            audio_service_.ResetDecoder();
             play_popup_on_listening_ = true;
             SetListeningMode(GetDefaultListeningMode());
         }

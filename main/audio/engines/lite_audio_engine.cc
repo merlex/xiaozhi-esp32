@@ -2,6 +2,9 @@
 
 #include <esp_log.h>
 #include <esp_wn_models.h>
+#if CONFIG_WAKE_WORD_PLAYBACK_DIAGNOSTICS
+#include <esp_timer.h>
+#endif
 
 #include "wake_words/esp_wakenet.h"
 #include "wake_words/xiaozhi_wake.h"
@@ -45,6 +48,32 @@ void LiteAudioEngine::Feed(std::vector<int16_t>&& data) {
     {
         std::lock_guard<std::mutex> lock(wake_word_mutex_);
         if (wake_word_enabled_ && wake_word_) {
+#if CONFIG_WAKE_WORD_PLAYBACK_DIAGNOSTICS
+            const auto now = esp_timer_get_time();
+            if (wake_capture_started_us_ == 0) {
+                wake_capture_started_us_ = now;
+            }
+            for (auto sample : data) {
+                const int magnitude = sample < 0 ? -static_cast<int>(sample) : sample;
+                wake_capture_abs_sum_ += magnitude;
+                if (magnitude > wake_capture_peak_) {
+                    wake_capture_peak_ = magnitude;
+                }
+            }
+            wake_capture_samples_ += data.size();
+            if (now - wake_capture_started_us_ >= 5000000 && wake_capture_samples_ > 0) {
+                ESP_LOGI(TAG,
+                         "Wake capture: samples=%lu elapsed_ms=%lld mean_abs=%lu peak=%d uplink=%d",
+                         static_cast<unsigned long>(wake_capture_samples_),
+                         static_cast<long long>((now - wake_capture_started_us_) / 1000),
+                         static_cast<unsigned long>(wake_capture_abs_sum_ / wake_capture_samples_),
+                         wake_capture_peak_, static_cast<int>(voice_processing_enabled_.load()));
+                wake_capture_started_us_ = now;
+                wake_capture_abs_sum_ = 0;
+                wake_capture_samples_ = 0;
+                wake_capture_peak_ = 0;
+            }
+#endif
             wake_word_->Feed(data);
         }
     }
@@ -61,6 +90,14 @@ void LiteAudioEngine::EnableWakeWordDetection(bool enable) {
     }
 
     wake_word_enabled_ = enable;
+#if CONFIG_WAKE_WORD_PLAYBACK_DIAGNOSTICS
+    wake_capture_started_us_ = 0;
+    wake_capture_abs_sum_ = 0;
+    wake_capture_samples_ = 0;
+    wake_capture_peak_ = 0;
+    ESP_LOGI(TAG, "Wake detector enabled=%d uplink=%d", static_cast<int>(enable),
+             static_cast<int>(voice_processing_enabled_.load()));
+#endif
     if (enable) {
         wake_word_->Start();
     } else {

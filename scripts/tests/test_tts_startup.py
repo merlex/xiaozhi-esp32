@@ -76,12 +76,12 @@ struct Application {
     std::deque<std::function<void()>> jobs;
     struct Sink {
         std::vector<int> frames;
-        bool mic=true, wake=false;
+        bool mic=true, wake=false, afe_wake=true;
         std::string events;
         void PlaySound(int){}
         bool IsAudioProcessorRunning(){return mic;}
         bool IsPlaybackIdle(){return frames.empty();}
-        bool IsAfeWakeWord(){return true;}
+        bool IsAfeWakeWord(){return afe_wake;}
         void EnableVoiceProcessing(bool value){mic=value; events+="mic ";}
         void EnableWakeWordDetection(bool value){wake=value; events+="wake ";}
         void ResetDecoder(){events+="reset ";frames.clear();proto.send(3);}
@@ -193,6 +193,13 @@ int main(){
     a.json("start"); a.drain();
     a.ResetProtocol(); a.json("stop"); a.drain();
     assert(!a.protocol_ && a.device_state_==kDeviceStateIdle);
+    // A standalone C3 detector is opt-in while ordinary playback keeps uplink off.
+    a.protocol_={&proto, [](Protocol*){}};
+    a.listening_mode_=kListeningModeAutoStop;
+    sink.afe_wake=false; sink.mic=true; sink.wake=false;
+    a.json("start"); a.drain();
+    assert(!sink.mic);
+    assert(sink.wake == bool(CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING));
 }
 """
         # In the original implementation the later state event cleared frames
@@ -218,9 +225,11 @@ int main(){
             'void Application::CancelTts()')))
         code = code.replace('@reset', block(cc, 'void Application::ResetProtocol()'))
         code = code.replace('@listen_start', block(cc, 'void Application::StartListeningAudio()'))
-        self.compile_and_run(code)
+        for enabled in (0, 1):
+            with self.subTest(wake_during_speaking=enabled):
+                self.compile_and_run(code, enabled)
 
-    def compile_and_run(self, code):
+    def compile_and_run(self, code, enabled):
         if not shutil.which('c++') and not importlib.util.find_spec('ziglang'):
             self.skipTest('requires c++ or ziglang')
         compiler = [shutil.which('c++')] if shutil.which('c++') else [sys.executable, '-m', 'ziglang', 'c++']
@@ -228,7 +237,9 @@ int main(){
             src = Path(directory) / 'test.cc'
             exe = src.with_suffix('.exe')
             src.write_text(code, encoding='utf8')
-            subprocess.run([*compiler, '-std=c++17', str(src), '-o', str(exe)], check=True)
+            subprocess.run([*compiler, '-std=c++17',
+                            f'-DCONFIG_WAKE_WORD_DETECTION_IN_SPEAKING={enabled}',
+                            str(src), '-o', str(exe)], check=True)
             subprocess.run([str(exe)], check=True)
 
 

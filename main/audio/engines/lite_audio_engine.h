@@ -2,6 +2,7 @@
 #define LITE_AUDIO_ENGINE_H
 
 #include <atomic>
+#include <cstdint>
 #include <functional>
 #include <memory>
 #include <mutex>
@@ -67,6 +68,13 @@ private:
     std::vector<VoiceCommandSpec> voice_commands_;
     std::mutex output_mutex_;
     mutable std::mutex wake_word_mutex_;
+#if CONFIG_WAKE_WORD_PLAYBACK_DIAGNOSTICS
+    // Protected by wake_word_mutex_.
+    int64_t wake_capture_started_us_ = 0;
+    uint64_t wake_capture_abs_sum_ = 0;
+    uint32_t wake_capture_samples_ = 0;
+    int wake_capture_peak_ = 0;
+#endif
 
     std::function<void(const std::string&)> wake_word_detected_callback_;
     std::function<void(const std::string&)> voice_command_detected_callback_;
