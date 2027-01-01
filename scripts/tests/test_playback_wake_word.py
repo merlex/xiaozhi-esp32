@@ -43,7 +43,7 @@ enum State { kDeviceStateIdle, kDeviceStateListening, kDeviceStateSpeaking,
              kDeviceStateNotifying, kDeviceStateActivating };
 enum ListeningMode { kListeningModeAutoStop, kListeningModeManualStop, kListeningModeRealtime };
 enum AbortReason { kAbortReasonWakeWordDetected };
-namespace Lang::Sounds { constexpr int OGG_POPUP=0; }
+namespace Lang::Sounds { constexpr int OGG_POPUP=0; constexpr int OGG_EXCLAMATION=1; }
 struct Protocol {
     int aborts=0, starts=0;
     void SendAbortSpeaking(AbortReason r) { assert(r==kAbortReasonWakeWordDetected); ++aborts; }
@@ -81,6 +81,8 @@ struct Application {
     ListeningMode GetDefaultListeningMode() const { return kListeningModeAutoStop; }
     void BeginWakeWordInvoke(const std::string&) { ++begins; }
     void StopNotification() { state=kDeviceStateIdle; }
+    bool HasVoiceCommands() { return false; }
+    static bool IsLocalVoiceCommandState(State) { return false; }
     void HandleWakeWordDetectedEvent();
     void AbortSpeaking(AbortReason);
     void CancelTts();
