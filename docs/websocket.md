@@ -190,9 +190,10 @@ WebSocket text frames carry JSON. The most common `"type"` values and their sema
      ```
    - `reason` may be `"wake_word_detected"` or other implementation-defined values.
    - With standalone `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` enabled (for
-     example, the `wha103` profile), say Hi ESP during server TTS/radio, wait for
-     the listening popup, then give the command. The device keeps only local wake
-     detection active during non-realtime playback; it sends this abort and
+     example, the `wha103` profile), say Hi Alexa (or the configured wake phrase)
+     during server TTS/radio, wait for the listening popup, then give the command.
+     The device keeps only local wake detection active during non-realtime
+     playback; it sends this abort and
      discards buffered playback before enabling microphone uplink. The server
      must cancel the active stream on abort. No new message or full-duplex
      ASR/AEC is introduced. Acoustic reliability depends on the board; WHA103

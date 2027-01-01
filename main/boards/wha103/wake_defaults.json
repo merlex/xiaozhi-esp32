@@ -1,0 +1,13 @@
+{
+    "language_mode": "en",
+    "sensitivity_offset": 0,
+    "cross_head_alpha": 0.35,
+    "cooldown_frames": 20,
+    "enable_fuzzy": true,
+    "keywords": [
+        {
+            "text": "Hi Alexa",
+            "pronunciation": "HH AY AH L EH K S AH"
+        }
+    ]
+}

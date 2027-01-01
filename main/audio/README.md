@@ -87,13 +87,14 @@ same engine. On AFE targets, AEC stays active while wake-word detection is activ
 so playback reference remains available for wake-up during device playback. It
 also stays active during voice processing when device AEC is requested.
 
-### Standalone WakeNet during server playback
+### Standalone wake detection during server playback
 
 `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING` is an opt-in for standalone ESP WakeNet
-(including C3). It defaults off; the `wha103` profile enables it. During non-realtime
-`tts start`, voice uplink remains disabled while the local wake detector stays
-enabled. This applies to both spoken replies and radio carried as TTS frames.
-It does not enable full-duplex ASR, AEC, or the unrelated HTTP `notify` path.
+or XiaozhiWake (including C3). It defaults off; the `wha103` profile enables it.
+During non-realtime `tts start`, voice uplink remains disabled while the local
+wake detector stays enabled. This applies to both spoken replies and radio
+carried as TTS frames. It does not enable full-duplex ASR, AEC, or the unrelated
+HTTP `notify` path.
 
 On a detected wake word while Speaking, the main task gates late TTS packets,
 sends `abort` with `reason: wake_word_detected`, clears queued uplink packets,
@@ -105,7 +106,7 @@ message is used over WebSocket and MQTT; the server must cancel the active strea
 on abort rather than wait for a later `stop_media` tool call.
 
 There is no echo cancellation on this standalone path. Loud speaker playback can
-mask the user's phrase or cause false triggers, and simultaneous WakeNet and
+mask the user's phrase or cause false triggers, and simultaneous wake detection and
 playback consume CPU/SRAM. Check detection, playback underruns, heap, repeat
 interruptions and reconnect on the actual device before release. WHA103 hardware
 validation with loud radio playback showed microphone saturation without AEC and

@@ -1111,19 +1111,20 @@ config SEND_WAKE_WORD_DATA
         Send wake word data to the server as the first message of the conversation and wait for response
 
 config WAKE_WORD_DETECTION_IN_SPEAKING
-    bool "Enable Standalone WakeNet During Speaking"
+    bool "Enable Standalone Wake Detection During Speaking"
     default n
-    depends on USE_ESP_WAKE_WORD
+    depends on USE_ESP_WAKE_WORD || (USE_XIAOZHI_WAKE && (IDF_TARGET_ESP32C3 || IDF_TARGET_ESP32C5 || IDF_TARGET_ESP32C6 || (IDF_TARGET_ESP32 && SPIRAM)))
     help
-        Keep the standalone WakeNet detector active during non-realtime TTS
-        playback, including server-streamed radio. Microphone uplink remains
-        disabled until the wake word interrupts playback and starts listening.
-        This does not enable echo cancellation. Validate wake detection, audio
-        quality and free heap on the target board, especially without PSRAM.
-        AFE-based wake detection keeps its existing behavior independently.
+        Keep the standalone WakeNet or XiaozhiWake detector active during
+        non-realtime TTS playback, including server-streamed radio. Microphone
+        uplink remains disabled until the wake word interrupts playback and
+        starts listening. This does not enable echo cancellation. Validate wake
+        detection, audio quality and free heap on the target board, especially
+        without PSRAM. AFE-based wake detection keeps its existing behavior
+        independently.
 
 config WAKE_WORD_PLAYBACK_DIAGNOSTICS
-    bool "Log Standalone WakeNet Capture Diagnostics"
+    bool "Log Standalone Wake Capture Diagnostics"
     default n
     depends on WAKE_WORD_DETECTION_IN_SPEAKING
     help

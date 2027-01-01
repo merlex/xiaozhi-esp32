@@ -62,12 +62,24 @@ directly from `ESP_TIMER_TASK`:
 - On startup before three valid readings, or after an invalid/rail ADC reading,
   sleep is permitted.
 
+## Wake Word
+
+This profile defaults to **XiaozhiWake Tiny** with the wake phrase **Hi Alexa**.
+The phrase is defined in `main/boards/wha103/wake_defaults.json` and packed into
+the generated `wake` bundle by `main/CMakeLists.txt`. The model supports
+customizable English and Mandarin phrases without retraining; edit that JSON or
+override it through NVS `xiaozhi_wake/config` to use another phrase.
+
+Select the model when building with `--wake-word xzwake_tiny`. The static ESP-SR
+WakeNet model `wn9s_hiesp` remains available with `--wake-word wn9s_hiesp` if
+needed for comparison.
+
 ## Wake-Word Detection During Playback
 
 This profile enables `CONFIG_WAKE_WORD_DETECTION_IN_SPEAKING=y` in `config.json`
-so standalone WakeNet (`wn9s_hiesp`) stays active during non-realtime TTS and
-server-streamed radio playback while microphone uplink remains disabled until a
-wake-word interruption occurs.
+so the standalone wake detector (XiaozhiWake or WakeNet) stays active during
+non-realtime TTS and server-streamed radio playback while microphone uplink
+remains disabled until a wake-word interruption occurs.
 
 - On wake detection during playback, the firmware gates incoming audio, sends
   `abort`, and resets queued playback before entering Listening.
@@ -86,11 +98,13 @@ board. The BOOT button is the reliable fallback: pressing it during playback
 sends `abort`, stops the radio stream, returns to Listening, and the following
 voice command is recognized normally.
 
+The Hi Alexa default has not yet been hardware-validated.
+
 ## Build
 
 ```sh
 python scripts/build.py wha103 --name wha103 \
-  --language ru-RU --wake-word wn9s_hiesp \
+  --language ru-RU --wake-word xzwake_tiny \
   --build-options-json '{"wifi_provisioning":"hotspot"}' --zip
 ```
 
